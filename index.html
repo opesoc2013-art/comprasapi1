@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <!-- Codificación de caracteres: permite usar tildes y ñ sin problemas -->
+  <meta charset="UTF-8">
+  <!-- Hace que la página se adapte al ancho del celular en vez de verse "achicada" -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lista de compras</title>
+
+  <style>
+    /* ===== 1. VARIABLES DE COLOR =====
+       Las definimos una sola vez y las reutilizamos con var(--nombre).
+       Si querés cambiar el color principal, lo cambiás solo acá. */
+    :root {
+      --principal: #2e7d32;      /* verde */
+      --peligro: #c62828;        /* rojo para borrar */
+      --fondo: #f5f5f5;
+      --tarjeta: #ffffff;
+      --texto: #212121;
+      --apagado: #9e9e9e;        /* gris para ítems tachados */
+    }
+
+    /* ===== 2. BASE =====
+       box-sizing: border-box hace que el ancho incluya el padding y el borde,
+       así es más fácil calcular tamaños. */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;  /* usa la letra nativa del celular */
+      font-size: 18px;                     /* letra grande, fácil de leer */
+      background: var(--fondo);
+      color: var(--texto);
+    }
+
+    /* ===== 3. ENCABEZADO FIJO =====
+       position: sticky lo deja pegado arriba al hacer scroll,
+       así el campo para agregar siempre queda a mano. */
+    header {
+      position: sticky;
+      top: 0;
+      background: var(--principal);
+      color: white;
+      padding: 16px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 24px;
+    }
+
+    #contador {
+      margin: 0 0 12px;
+      opacity: 0.9;
+    }
+
+    /* ===== 4. FORMULARIO =====
+       display: flex pone el campo y el botón en una fila.
+       gap separa los elementos sin usar márgenes. */
+    form {
+      display: flex;
+      flex-wrap: wrap;      /* NUEVO: permite que el selector baje a una segunda fila */
+      gap: 8px;
+    }
+
+    /* NUEVO: selector de categoría, ocupa toda la segunda fila del formulario */
+    select {
+      flex-basis: 100%;
+      min-height: 48px;
+      font-size: 18px;
+      padding: 0 12px;
+      border: none;
+      border-radius: 8px;
+      background: white;
+      color: var(--texto);
+    }
+
+    input[type="text"] {
+      flex: 1;              /* el campo ocupa todo el espacio que sobra */
+      min-width: 0;         /* evita que se desborde en pantallas angostas */
+      font-size: 18px;      /* 16px o más evita que el iPhone haga zoom solo */
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+    }
+
+    /* Estilo común a todos los botones: grandes para el pulgar (mínimo 48px) */
+    button {
+      min-height: 48px;
+      min-width: 48px;
+      font-size: 18px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    #boton-agregar {
+      background: white;
+      color: var(--principal);
+      font-weight: bold;
+      padding: 0 16px;
+    }
+
+    /* ===== 5. LISTA ===== */
+    ul {
+      list-style: none;     /* saca las viñetas */
+      margin: 0;
+      padding: 12px;
+    }
+
+    li {
+      display: flex;
+      align-items: center;  /* centra verticalmente casilla, texto y botón */
+      gap: 12px;
+      background: var(--tarjeta);
+      padding: 8px 8px 8px 12px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    /* La etiqueta envuelve casilla + texto: tocar el texto también marca la casilla */
+    li label {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 48px;
+      word-break: break-word;  /* corta palabras muy largas en vez de desbordar */
+    }
+
+    /* Casilla agrandada para que sea fácil de tocar */
+    input[type="checkbox"] {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;          /* que no se achique si el texto es largo */
+      accent-color: var(--principal);
+    }
+
+    /* Cuando el ítem está hecho, tachamos y apagamos el texto.
+       La clase "hecho" la agrega JavaScript. */
+    li.hecho .texto {
+      text-decoration: line-through;
+      color: var(--apagado);
+    }
+
+    .boton-borrar {
+      background: transparent;
+      color: var(--peligro);
+      font-size: 22px;
+    }
+
+    /* NUEVO: título de cada grupo (Almacén, Verdulería, Limpieza) */
+    h2 {
+      font-size: 16px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--principal);
+      margin: 16px 12px 0;
+    }
+
+    /* NUEVO: controles de cantidad [−] x2 [+] */
+    .cantidad {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .cantidad button {
+      background: var(--fondo);
+      color: var(--texto);
+      font-size: 22px;
+    }
+
+    .cantidad span {
+      min-width: 36px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    /* NUEVO: botón "Vaciar tachados", ancho completo al final de la lista */
+    #boton-vaciar {
+      display: block;
+      width: calc(100% - 24px);
+      margin: 8px 12px 24px;
+      background: white;
+      color: var(--peligro);
+      border: 2px solid var(--peligro);
+      font-weight: bold;
+    }
+
+    /* El atributo hidden debe ganarle al display: block de arriba */
+    #boton-vaciar[hidden] {
+      display: none;
+    }
+
+    /* Mensaje que aparece cuando la lista está vacía */
+    #vacio {
+      text-align: center;
+      color: var(--apagado);
+      padding: 32px 16px;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ===== ESTRUCTURA (HTML) ===== -->
+  <header>
+    <h1>🛒 Lista de compras</h1>
+    <!-- El texto del contador lo escribe JavaScript -->
+    <p id="contador">0 pendientes</p>
+
+    <!-- Usamos <form> porque, de regalo, el navegador envía el formulario
+         al apretar Enter en el campo. Así no hay que programar el Enter aparte. -->
+    <form id="formulario">
+      <input type="text" id="campo" placeholder="Ej.: leche" autocomplete="off"
+             aria-label="Producto a agregar">
+      <button type="submit" id="boton-agregar">Agregar</button>
+      <!-- NUEVO: la categoría se elige antes de agregar -->
+      <select id="categoria" aria-label="Categoría">
+        <option>Almacén</option>
+        <option>Verdulería</option>
+        <option>Limpieza</option>
+      </select>
+    </form>
+  </header>
+
+  <main>
+    <!-- CAMBIO: ahora es un <div> contenedor. JavaScript inserta adentro
+         un título <h2> y una <ul> por cada categoría que tenga productos -->
+    <div id="lista"></div>
+    <p id="vacio">Tu lista está vacía. ¡Agregá algo!</p>
+    <!-- NUEVO: solo se muestra si hay algún ítem tachado -->
+    <button type="button" id="boton-vaciar" hidden>Vaciar tachados</button>
+  </main>
+
+  <script>
+    // ===== 1. REFERENCIAS A LOS ELEMENTOS DEL HTML =====
+    // Los buscamos una sola vez y los guardamos en constantes para reutilizarlos.
+    const formulario = document.getElementById('formulario');
+    const campo = document.getElementById('campo');
+    const lista = document.getElementById('lista');
+    const contador = document.getElementById('contador');
+    const vacio = document.getElementById('vacio');
+    const selectorCategoria = document.getElementById('categoria'); // NUEVO
+    const botonVaciar = document.getElementById('boton-vaciar');    // NUEVO
+
+    // Nombre con el que guardamos los datos en el navegador
+    const CLAVE = 'lista-de-compras';
+
+    // NUEVO: las categorías, en el orden en que se muestran los grupos
+    const CATEGORIAS = ['Almacén', 'Verdulería', 'Limpieza'];
+
+    // ===== 2. LOS DATOS =====
+    // Un array de objetos. Cada producto se ve así:
+    // { id: 1732590000000, texto: 'Leche', hecho: false,
+    //   cantidad: 2, categoria: 'Almacén' }   <- NUEVOS: cantidad y categoria
+    // Empezamos leyendo lo que haya guardado (o una lista vacía).
+    let productos = cargar();
+
+    // ===== 3. GUARDAR Y CARGAR (localStorage) =====
+    // localStorage solo guarda texto, por eso convertimos:
+    //   array -> texto con JSON.stringify
+    //   texto -> array con JSON.parse
+    // Usamos try/catch porque en algunos modos (ej. navegación privada)
+    // localStorage puede fallar; así la app sigue andando igual.
+    function guardar() {
+      try {
+        localStorage.setItem(CLAVE, JSON.stringify(productos));
+      } catch (error) {
+        console.warn('No se pudo guardar la lista:', error);
+      }
+    }
+
+    function cargar() {
+      try {
+        const texto = localStorage.getItem(CLAVE);
+        const datos = texto ? JSON.parse(texto) : [];
+        // NUEVO: los ítems guardados con la versión anterior no tienen
+        // cantidad ni categoría. Les ponemos valores por defecto para que
+        // no se pierdan. "||" significa: si no existe, usá lo de la derecha.
+        return datos.map(function (p) {
+          p.cantidad = p.cantidad || 1;
+          p.categoria = p.categoria || 'Almacén';
+          return p;
+        });
+      } catch (error) {
+        return []; // si hay datos dañados, arrancamos de cero
+      }
+    }
+
+    // ===== 4. DIBUJAR LA LISTA EN PANTALLA =====
+    // Cada vez que algo cambia, borramos la lista visible y la volvemos a
+    // armar desde el array. Es simple y evita que pantalla y datos se desincronicen.
+    // CAMBIO: ahora recorremos las categorías y, para cada una, armamos
+    // un título y una <ul> solo con sus productos.
+    function dibujarLista() {
+      lista.innerHTML = ''; // vaciamos el contenedor
+
+      CATEGORIAS.forEach(function (categoria) {
+        // Productos de esta categoría
+        const delGrupo = productos.filter(function (p) { return p.categoria === categoria; });
+        if (delGrupo.length === 0) return; // si no hay ninguno, no mostramos el grupo
+
+        const titulo = document.createElement('h2');
+        titulo.textContent = categoria;
+        const ul = document.createElement('ul');
+        lista.append(titulo, ul);
+
+        delGrupo.forEach(function (producto) {
+          ul.append(crearItem(producto));
+        });
+      });
+
+      actualizarContador();
+      // Mostramos el mensaje de "vacía" solo si no hay productos
+      vacio.hidden = productos.length > 0;
+      // NUEVO: el botón "Vaciar tachados" solo aparece si hay alguno tachado
+      // (some devuelve true si al menos un elemento cumple la condición)
+      botonVaciar.hidden = !productos.some(function (p) { return p.hecho; });
+    }
+
+    // CAMBIO: armar un <li> ahora es una función aparte, para que
+    // dibujarLista quede corta y se lea mejor. El contenido es el mismo
+    // de antes, más los controles de cantidad.
+    function crearItem(producto) {
+        // Creamos los elementos uno por uno
+        const li = document.createElement('li');
+        if (producto.hecho) li.classList.add('hecho');
+
+        const label = document.createElement('label');
+
+        const casilla = document.createElement('input');
+        casilla.type = 'checkbox';
+        casilla.checked = producto.hecho;
+        // Al tocar la casilla, invertimos el estado de ese producto
+        casilla.addEventListener('change', function () {
+          alternarHecho(producto.id);
+        });
+
+        const texto = document.createElement('span');
+        texto.className = 'texto';
+        // textContent (y no innerHTML) para que, si alguien escribe <b>,
+        // se muestre como texto y no se interprete como código
+        texto.textContent = producto.texto;
+
+        const botonBorrar = document.createElement('button');
+        botonBorrar.className = 'boton-borrar';
+        botonBorrar.textContent = '✕';
+        botonBorrar.setAttribute('aria-label', 'Borrar ' + producto.texto);
+        botonBorrar.addEventListener('click', function () {
+          borrar(producto.id);
+        });
+
+        // NUEVO: controles de cantidad  [−] x2 [+]
+        const cantidad = document.createElement('div');
+        cantidad.className = 'cantidad';
+
+        const menos = document.createElement('button');
+        menos.textContent = '−';
+        menos.setAttribute('aria-label', 'Restar uno');
+        menos.addEventListener('click', function () {
+          cambiarCantidad(producto.id, -1);
+        });
+
+        const numero = document.createElement('span');
+        numero.textContent = 'x' + producto.cantidad;
+
+        const mas = document.createElement('button');
+        mas.textContent = '+';
+        mas.setAttribute('aria-label', 'Sumar uno');
+        mas.addEventListener('click', function () {
+          cambiarCantidad(producto.id, 1);
+        });
+
+        cantidad.append(menos, numero, mas);
+
+        // Armamos el árbol: label = casilla + texto; li = label + cantidad + botón
+        label.append(casilla, texto);
+        li.append(label, cantidad, botonBorrar);
+        return li; // CAMBIO: devolvemos el <li> y dibujarLista lo inserta
+    }
+
+    // ===== 5. CONTADOR DE PENDIENTES =====
+    // filter devuelve un array nuevo solo con los que NO están hechos.
+    function actualizarContador() {
+      const pendientes = productos.filter(function (p) { return !p.hecho; }).length;
+      // Singular o plural según la cantidad
+      contador.textContent = pendientes === 1 ? '1 pendiente' : pendientes + ' pendientes';
+    }
+
+    // ===== 6. ACCIONES: AGREGAR, TACHAR, BORRAR =====
+    // Las tres siguen el mismo patrón: cambiar el array -> guardar -> dibujar.
+    function agregar(texto, categoria) {
+      productos.push({
+        id: Date.now(),   // la hora en milisegundos sirve como identificador único
+        texto: texto,
+        hecho: false,
+        cantidad: 1,          // NUEVO: cantidad por defecto
+        categoria: categoria  // NUEVO: la elegida en el selector
+      });
+      guardar();
+      dibujarLista();
+    }
+
+    function alternarHecho(id) {
+      const producto = productos.find(function (p) { return p.id === id; });
+      producto.hecho = !producto.hecho; // true pasa a false y viceversa
+      guardar();
+      dibujarLista();
+    }
+
+    function borrar(id) {
+      // Nos quedamos con todos menos el que tiene ese id
+      productos = productos.filter(function (p) { return p.id !== id; });
+      guardar();
+      dibujarLista();
+    }
+
+    // NUEVO: suma o resta (cambio = 1 o -1), sin bajar nunca de 1
+    function cambiarCantidad(id, cambio) {
+      const producto = productos.find(function (p) { return p.id === id; });
+      producto.cantidad = Math.max(1, producto.cantidad + cambio);
+      guardar();
+      dibujarLista();
+    }
+
+    // NUEVO: nos quedamos solo con los que NO están tachados
+    function vaciarTachados() {
+      productos = productos.filter(function (p) { return !p.hecho; });
+      guardar();
+      dibujarLista();
+    }
+
+    botonVaciar.addEventListener('click', vaciarTachados);
+
+    // ===== 7. EVENTO DEL FORMULARIO (botón "Agregar" o Enter) =====
+    formulario.addEventListener('submit', function (evento) {
+      // Por defecto, enviar un formulario recarga la página. Lo evitamos.
+      evento.preventDefault();
+
+      const texto = campo.value.trim(); // trim saca espacios al principio y al final
+      if (texto === '') return;         // no agregamos ítems vacíos
+
+      agregar(texto, selectorCategoria.value); // CAMBIO: pasamos la categoría
+      campo.value = '';  // limpiamos el campo
+      campo.focus();     // y dejamos el cursor listo para el próximo
+    });
+
+    // ===== 8. ARRANQUE =====
+    // Al abrir la página, dibujamos lo que se cargó del navegador.
+    dibujarLista();
+  </script>
+</body>
+</html>
