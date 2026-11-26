@@ -4,8 +4,43 @@
   <!-- Codificación de caracteres: permite usar tildes y ñ sin problemas -->
   <meta charset="UTF-8">
   <!-- Hace que la página se adapte al ancho del celular en vez de verse "achicada" -->
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- CAMBIO: viewport-fit=cover usa toda la pantalla, incluido el "notch" -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Lista de compras</title>
+  <meta name="description" content="Anotá, tachá y no te olvides nada.">
+
+  <!-- ===== NUEVO: APP INSTALABLE (PWA) =====
+       El manifiesto le dice al celular el nombre, los íconos y los colores
+       que usa la app cuando se instala. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <!-- Color de la barra superior del navegador en Android -->
+  <meta name="theme-color" content="#2e7d32">
+  <!-- Ícono de la pestaña en la computadora -->
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <!-- iPhone: no lee el manifiesto completo, necesita sus propias etiquetas -->
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Compras">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <!-- ===== NUEVO: VISTA PREVIA AL COMPARTIR (WhatsApp, Telegram, Facebook) =====
+       Son las etiquetas "Open Graph". WhatsApp exige direcciones COMPLETAS
+       (con https://), no rutas relativas.
+       ⚠️ Si tu repositorio no se llama "lista-de-compras", cambiá ese nombre
+       en las tres direcciones de abajo. -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:title" content="Lista de compras">
+  <meta property="og:description" content="Anotá, tachá y no te olvides nada.">
+  <meta property="og:url" content="https://opesoc2013-art.github.io/lista-de-compras/">
+  <meta property="og:image" content="https://opesoc2013-art.github.io/lista-de-compras/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Ícono de carrito con la leyenda Lista de compras">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://opesoc2013-art.github.io/lista-de-compras/og-image.jpg">
 
   <style>
     /* ===== 1. VARIABLES DE COLOR =====
@@ -27,12 +62,26 @@
       box-sizing: border-box;
     }
 
+    /* NUEVO: el fondo va en <html> para que cubra toda la pantalla
+       aunque el body tenga un ancho máximo */
+    html {
+      background: var(--fondo);
+    }
+
     body {
-      margin: 0;
+      margin: 0 auto;                      /* CAMBIO: centra la app */
+      max-width: 600px;                    /* NUEVO: en tablet o compu no se estira de más */
+      min-height: 100vh;
       font-family: system-ui, sans-serif;  /* usa la letra nativa del celular */
       font-size: 18px;                     /* letra grande, fácil de leer */
       background: var(--fondo);
       color: var(--texto);
+      /* NUEVO: evita que el texto se agrande solo al girar el celular */
+      -webkit-text-size-adjust: 100%;
+      /* NUEVO: quita el recuadro gris al tocar botones en Android */
+      -webkit-tap-highlight-color: transparent;
+      /* NUEVO: margen extra abajo en celulares con barra de gestos (iPhone) */
+      padding-bottom: env(safe-area-inset-bottom);
     }
 
     /* ===== 3. ENCABEZADO FIJO =====
@@ -44,7 +93,41 @@
       background: var(--principal);
       color: white;
       padding: 16px;
+      /* NUEVO: cuando está instalada, deja lugar para el reloj y el notch.
+         max() elige el mayor: 16px o el espacio que pide el celular. */
+      padding-top: max(16px, env(safe-area-inset-top));
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+      z-index: 1;  /* NUEVO: que quede por encima de la lista al hacer scroll */
+    }
+
+    /* NUEVO: fila del título con el botón "Instalar" a la derecha */
+    .fila-titulo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #boton-instalar {
+      background: rgba(255, 255, 255, 0.2);
+      color: white;
+      font-size: 16px;
+      padding: 0 14px;
+    }
+
+    /* El atributo hidden tiene que ganarle a los estilos del botón */
+    #boton-instalar[hidden],
+    #ayuda-iphone[hidden] {
+      display: none;
+    }
+
+    /* NUEVO: aviso para iPhone, que no tiene botón de instalar */
+    #ayuda-iphone {
+      margin: 0 0 12px;
+      padding: 8px 12px;
+      font-size: 15px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
     }
 
     h1 {
@@ -209,9 +292,19 @@
 <body>
   <!-- ===== ESTRUCTURA (HTML) ===== -->
   <header>
-    <h1>🛒 Lista de compras</h1>
+    <!-- CAMBIO: el título va en una fila junto al botón "Instalar" -->
+    <div class="fila-titulo">
+      <h1>🛒 Lista de compras</h1>
+      <!-- NUEVO: aparece solo si el navegador permite instalar (Android/Chrome) -->
+      <button type="button" id="boton-instalar" hidden>Instalar</button>
+    </div>
     <!-- El texto del contador lo escribe JavaScript -->
     <p id="contador">0 pendientes</p>
+    <!-- NUEVO: en iPhone se instala a mano; mostramos cómo -->
+    <p id="ayuda-iphone" hidden>
+      Para instalarla: tocá <strong>Compartir</strong> ⬆️ y después
+      <strong>Agregar a inicio</strong>.
+    </p>
 
     <!-- Usamos <form> porque, de regalo, el navegador envía el formulario
          al apretar Enter en el campo. Así no hay que programar el Enter aparte. -->
@@ -453,6 +546,47 @@
     // ===== 8. ARRANQUE =====
     // Al abrir la página, dibujamos lo que se cargó del navegador.
     dibujarLista();
+
+    // ===== 9. NUEVO: APP INSTALABLE =====
+
+    // 9a. Registrar el service worker (archivo sw.js).
+    // Primero preguntamos si el navegador lo soporta, para no romper nada.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(function (error) {
+        console.warn('No se pudo registrar el service worker:', error);
+      });
+    }
+
+    // 9b. Botón "Instalar" (Android y Chrome de compu).
+    // Cuando la app cumple los requisitos, el navegador dispara el evento
+    // "beforeinstallprompt". Lo guardamos y mostramos nuestro botón.
+    const botonInstalar = document.getElementById('boton-instalar');
+    let pedidoInstalacion = null;
+
+    window.addEventListener('beforeinstallprompt', function (evento) {
+      evento.preventDefault();       // evitamos el cartel automático
+      pedidoInstalacion = evento;    // lo guardamos para usarlo al tocar el botón
+      botonInstalar.hidden = false;
+    });
+
+    botonInstalar.addEventListener('click', function () {
+      if (!pedidoInstalacion) return;
+      pedidoInstalacion.prompt();    // ahora sí, mostramos el cartel de instalar
+      pedidoInstalacion = null;      // solo se puede usar una vez
+      botonInstalar.hidden = true;
+    });
+
+    // Si la instala, escondemos el botón
+    window.addEventListener('appinstalled', function () {
+      botonInstalar.hidden = true;
+    });
+
+    // 9c. Ayuda para iPhone/iPad, que no dispara "beforeinstallprompt".
+    // La mostramos solo si es iOS y la app NO está abierta ya como instalada.
+    const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const yaInstalada = window.matchMedia('(display-mode: standalone)').matches ||
+                        navigator.standalone === true;
+    document.getElementById('ayuda-iphone').hidden = !(esIOS && !yaInstalada);
   </script>
 </body>
 </html>
